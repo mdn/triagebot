@@ -21,7 +21,7 @@
     "test": "node --test"
   },
   "devDependencies": {
-    "lefthook": "^2.2.2",
+    "lefthook": "^2.2.4",
     "prettier": "^3.10.1"
   },
   "packageManager": "npm@11.20.0",
