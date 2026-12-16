@@ -359,3 +359,23 @@ export function redactPrivateRepoUrl(url) {
   const redacted = `${first}${middle.replace(/[a-zA-Z0-9]/g, "*")}${last}`;
   return `${prefix}${redacted}${suffix}`;
 }
+
+/**
+ * Whether the label was removed since the issue was last transferred or
+ * reopened, so an earlier removal does not suppress labeling for a fresh triage.
+ * @param {{ event: string, label?: { name: string } }[]} events in chronological order
+ * @param {string} labelName
+ * @returns {boolean}
+ */
+export function wasLabelRemoved(events, labelName) {
+  const lastReset = events.findLastIndex(
+    (event) => event.event === "transferred" || event.event === "reopened",
+  );
+  return events
+    .slice(lastReset + 1)
+    .some(
+      (event) =>
+        event.event === "unlabeled" &&
+        event.label?.name.toLowerCase() === labelName.toLowerCase(),
+    );
+}
