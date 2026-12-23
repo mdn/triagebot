@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
-import { redactPrivateRepoUrl } from "./lib.js";
+import { redactPrivateRepoUrl, wasLabelRemoved } from "./lib.js";
 
 describe("redactPrivateRepoUrl", () => {
   it("should redact repository name with first and last character", () => {
@@ -57,4 +57,106 @@ describe("redactPrivateRepoUrl", () => {
     const expected = "https://github.com/mdn/r***.***e/issues/1";
     assert.strictEqual(redactPrivateRepoUrl(url), expected);
   });
+});
+
+describe("wasLabelRemoved", () => {
+  const label = (name) => ({ name });
+  const cases = [
+    { name: "no events", events: [], expected: false },
+    {
+      name: "label only added",
+      events: [{ event: "labeled", label: label("needs triage") }],
+      expected: false,
+    },
+    {
+      name: "label removed",
+      events: [
+        { event: "labeled", label: label("needs triage") },
+        { event: "unlabeled", label: label("needs triage") },
+      ],
+      expected: true,
+    },
+    {
+      name: "label removed, different case",
+      events: [{ event: "unlabeled", label: label("Needs Triage") }],
+      expected: true,
+    },
+    {
+      name: "other label removed",
+      events: [{ event: "unlabeled", label: label("bug") }],
+      expected: false,
+    },
+    {
+      name: "label removed before transfer",
+      events: [
+        { event: "unlabeled", label: label("needs triage") },
+        { event: "transferred" },
+      ],
+      expected: false,
+    },
+    {
+      name: "label removed after transfer",
+      events: [
+        { event: "transferred" },
+        { event: "unlabeled", label: label("needs triage") },
+      ],
+      expected: true,
+    },
+    {
+      name: "label removed before and after transfer",
+      events: [
+        { event: "unlabeled", label: label("needs triage") },
+        { event: "transferred" },
+        { event: "labeled", label: label("needs triage") },
+        { event: "unlabeled", label: label("needs triage") },
+      ],
+      expected: true,
+    },
+    {
+      name: "label removed between two transfers",
+      events: [
+        { event: "transferred" },
+        { event: "unlabeled", label: label("needs triage") },
+        { event: "transferred" },
+      ],
+      expected: false,
+    },
+    {
+      name: "label removed before reopening",
+      events: [
+        { event: "unlabeled", label: label("needs triage") },
+        { event: "closed" },
+        { event: "reopened" },
+      ],
+      expected: false,
+    },
+    {
+      name: "label removed after reopening",
+      events: [
+        { event: "reopened" },
+        { event: "unlabeled", label: label("needs triage") },
+      ],
+      expected: true,
+    },
+    {
+      name: "label removed between transfer and reopening",
+      events: [
+        { event: "transferred" },
+        { event: "unlabeled", label: label("needs triage") },
+        { event: "reopened" },
+      ],
+      expected: false,
+    },
+    {
+      name: "event without label",
+      events: [{ event: "unlabeled" }],
+      expected: false,
+    },
+  ];
+
+  for (const { name, events, expected } of cases) {
+    it(name, () => {
+      assert.strictEqual(wasLabelRemoved(events, "needs triage"), expected);
+    });
+  }
 });
