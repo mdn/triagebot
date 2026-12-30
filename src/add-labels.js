@@ -1,4 +1,4 @@
-import { octokit } from "./lib.js";
+import { octokit, wasLabelRemoved } from "./lib.js";
 
 async function main() {
   const labelToAdd = process.env["ISSUE_LABEL"];
@@ -27,6 +27,18 @@ async function main() {
       const repo = urlParts[4];
       const issue_number = issue.number;
       console.log(`> - ${issue.html_url}`);
+      const events = await octokit.paginate(octokit.rest.issues.listEvents, {
+        owner,
+        repo,
+        issue_number,
+        per_page: 100,
+      });
+      if (wasLabelRemoved(events, labelToAdd)) {
+        console.log(
+          `>   (skipped: "${labelToAdd}" was removed since creation, transfer or reopening)`,
+        );
+        continue;
+      }
       await octokit.rest.issues.addLabels({
         owner,
         repo,
